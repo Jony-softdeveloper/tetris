@@ -16,7 +16,7 @@ Tres archivos, todo el juego en `game.js` (script clásico, no módulo, `'use st
 
 - `index.html`: define los IDs que `game.js` busca con `getElementById` (`board`, `next-canvas`, `score`, `lines`, `level`, `overlay`, `overlay-title`, `overlay-score`, `restart-btn`). Renombrar un ID rompe el juego.
 - `game.js`: estado global mutable (`board`, `current`, `next`, `score`, `lines`, `level`, `paused`, `gameOver`, `dropInterval`...) declarado con `let` y reiniciado en `init()`.
-  - Piezas: matrices con índice de color (1–7) en `PIECES`, que indexa también `COLORS`. 0 = vacío. Nuevo tipo de pieza = añadir a ambos arrays y ajustar `randomPiece` (usa `Math.random()*7`).
+  - Piezas: matrices con índice de color (1–8) en `PIECES`, que indexa también `COLORS`. 0 = vacío. Incluye la pieza Screw (3×3 hueca, índice 8). Nuevo tipo de pieza = añadir a ambos arrays; `randomPiece` usa `PIECES.length - 1`, no requiere ajuste.
   - Flujo: `loop` (requestAnimationFrame) acumula `dropAccum` y baja la pieza al superar `dropInterval`; si colisiona → `lockPiece` → `merge` → `clearLines` → `spawn`. `spawn` llama a `endGame` si la nueva pieza colisiona.
   - `clearLines` calcula puntaje (`LINE_SCORES * level`), nivel (cada 10 líneas) y `dropInterval` (`max(100, 1000 - (level-1)*90)`).
   - Rotación: `rotateCW` + wall kicks simples `[0,-1,1,-2,2]` en `tryRotate` (no SRS).
