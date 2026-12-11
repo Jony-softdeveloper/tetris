@@ -253,6 +253,8 @@ function loop(ts) {
     }
   }
   draw();
+  // endGame() may run inside this frame (via lockPiece); don't schedule another one
+  if (gameOver) return;
   animId = requestAnimationFrame(loop);
 }
 
