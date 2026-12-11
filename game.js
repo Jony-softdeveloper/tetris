@@ -6,12 +6,12 @@ const BLOCK = 30;
 
 const COLORS = [
   null,
-  '#4dd0e1', // I - cyan
+  '#A18262', // I - brown
   '#ffd54f', // O - yellow
   '#ba68c8', // T - purple
   '#81c784', // S - green
   '#e57373', // Z - red
-  '#7986cb', // J - indigo
+  '#00FFFF', // J - aqua
   '#ffb74d', // L - orange
 ];
 
