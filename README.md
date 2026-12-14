@@ -42,6 +42,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Tabla de records local** (top 5 con nombre) guardada en `localStorage`, con mejor combo y máximo de líneas. Se muestra en la pantalla de inicio y en el Game Over.
 
 ---
 
@@ -138,6 +139,14 @@ init()
 ```
 
 Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara `endGame()` y se muestra el overlay de **Game Over**.
+
+### Pantalla de inicio y records
+
+- Al cargar la página aparece una pantalla de inicio con la tabla de records y el botón **Jugar**; el juego no arranca hasta pulsarlo.
+- Los records se guardan en `localStorage` bajo la clave `tetris.highscores`: top 5 (`{name, score, lines, level, date}`) más las estadísticas `bestCombo` y `maxLines`.
+- Combo = bloqueos consecutivos de pieza que eliminan líneas; se reinicia al bloquear sin limpiar.
+- Si la puntuación entra en el top 5, el Game Over pide un nombre (máx. 12 caracteres, Enter o **Guardar**) y resalta la fila guardada. Si se reinicia sin guardar, se guarda como «Anónimo».
+- **Borrar records** (con confirmación) vacía la tabla. Mientras se escribe el nombre, las teclas de juego no actúan.
 
 ---
 

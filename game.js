@@ -43,8 +43,143 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const startOverlay = document.getElementById('start-overlay');
+const startBtn = document.getElementById('start-btn');
+const startScores = document.getElementById('start-scores');
+const overExtra = document.getElementById('over-extra');
+const overScores = document.getElementById('over-scores');
+const nameForm = document.getElementById('name-form');
+const nameInput = document.getElementById('name-input');
+const saveNameBtn = document.getElementById('save-name-btn');
+const resetScoresBtns = document.querySelectorAll('.reset-scores-btn');
+
+const STORAGE_KEY = 'tetris.highscores';
+const MAX_SCORES = 5;
+const MAX_NAME_LENGTH = 12;
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId, hold, holdUsed;
+let started = false;            // false until "Jugar" is pressed on the start screen
+let combo, maxCombo;            // consecutive locks that cleared lines (current / best this game)
+let pendingScore = null;        // game-over score waiting for a name, or null
+
+// ---- High scores (localStorage) ----
+
+function loadRecords() {
+  const records = { scores: [], bestCombo: 0, maxLines: 0 };
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (data && typeof data === 'object') {
+      if (Array.isArray(data.scores)) {
+        records.scores = data.scores
+          .filter(e => e && typeof e.score === 'number')
+          .map(e => ({
+            name: String(e.name ?? '').slice(0, MAX_NAME_LENGTH),
+            score: e.score,
+            lines: Number(e.lines) || 0,
+            level: Number(e.level) || 1,
+            date: String(e.date ?? ''),
+          }))
+          .sort((a, b) => b.score - a.score)
+          .slice(0, MAX_SCORES);
+      }
+      records.bestCombo = Number(data.bestCombo) || 0;
+      records.maxLines = Number(data.maxLines) || 0;
+    }
+  } catch (err) {
+    // corrupt JSON or storage unavailable: start with empty records
+  }
+  return records;
+}
+
+function saveRecords(records) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch (err) {
+    // storage unavailable or full: records just won't persist
+  }
+}
+
+function qualifiesForTop(records, value) {
+  return value > 0 &&
+    (records.scores.length < MAX_SCORES || value > records.scores[records.scores.length - 1].score);
+}
+
+// Renders the top table + stats into container; highlightIndex marks the saved row
+function renderRecords(container, records, highlightIndex) {
+  container.textContent = '';
+  const title = document.createElement('p');
+  title.className = 'scores-title';
+  title.textContent = 'MEJORES PUNTUACIONES';
+  container.appendChild(title);
+
+  if (records.scores.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'scores-empty';
+    empty.textContent = 'Sin records todavía';
+    container.appendChild(empty);
+  } else {
+    const table = document.createElement('table');
+    table.className = 'scores-table';
+    records.scores.forEach((entry, i) => {
+      const tr = document.createElement('tr');
+      if (i === highlightIndex) tr.className = 'highlight';
+      [`${i + 1}.`, entry.name || '---', entry.score.toLocaleString(), `${entry.lines} L`].forEach(text => {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+      table.appendChild(tr);
+    });
+    container.appendChild(table);
+  }
+
+  const stats = document.createElement('p');
+  stats.className = 'scores-stats';
+  stats.textContent = `Mejor combo: ${records.bestCombo} · Máx. líneas: ${records.maxLines}`;
+  container.appendChild(stats);
+}
+
+function refreshRecordViews(highlightIndex) {
+  const records = loadRecords();
+  renderRecords(startScores, records, -1);
+  renderRecords(overScores, records, highlightIndex ?? -1);
+}
+
+// Saves the pending game-over score with the typed name; returns its row index
+function commitPendingScore() {
+  if (!pendingScore) return -1;
+  const records = loadRecords();
+  const entry = pendingScore;
+  entry.name = nameInput.value.trim().slice(0, MAX_NAME_LENGTH) || 'Anónimo';
+  pendingScore = null;
+  records.scores.push(entry);
+  // stable sort: on ties the older entry keeps its place above the new one
+  records.scores.sort((a, b) => b.score - a.score);
+  records.scores = records.scores.slice(0, MAX_SCORES);
+  saveRecords(records);
+  nameForm.classList.add('hidden');
+  const index = records.scores.indexOf(entry);
+  refreshRecordViews(index);
+  return index;
+}
+
+function recordGameEnd() {
+  const records = loadRecords();
+  records.bestCombo = Math.max(records.bestCombo, maxCombo);
+  records.maxLines = Math.max(records.maxLines, lines);
+  saveRecords(records);
+  if (qualifiesForTop(records, score)) {
+    pendingScore = { name: '', score, lines, level, date: new Date().toISOString() };
+    nameInput.value = '';
+    nameForm.classList.remove('hidden');
+  } else {
+    pendingScore = null;
+    nameForm.classList.add('hidden');
+  }
+  overExtra.classList.remove('hidden');
+  refreshRecordViews(-1);
+  if (pendingScore) nameInput.focus();
+}
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -111,11 +246,15 @@ function clearLines() {
     }
   }
   if (cleared) {
+    combo++;
+    maxCombo = Math.max(maxCombo, combo);
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
     level = Math.floor(lines / 10) + 1;
     dropInterval = Math.max(100, 1000 - (level - 1) * 90);
     updateHUD();
+  } else {
+    combo = 0;
   }
 }
 
@@ -259,6 +398,7 @@ function endGame() {
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
   overlay.classList.remove('hidden');
+  recordGameEnd();
 }
 
 function togglePause() {
@@ -305,6 +445,10 @@ function init() {
   lastTime = performance.now();
   hold = null;
   holdUsed = false;
+  combo = 0;
+  maxCombo = 0;
+  pendingScore = null;
+  overExtra.classList.add('hidden');
   next = randomPiece();
   spawn();
   drawHold();
@@ -315,6 +459,9 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
+  if (!started) return;
+  // Typing a name: game keys must not act (and Space must keep working)
+  if (e.target instanceof HTMLInputElement) return;
   if (e.code === 'KeyP') { togglePause(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
@@ -344,6 +491,34 @@ document.addEventListener('keydown', e => {
   updateHUD();
 });
 
+// Unsaved qualifying score is kept with the default name before restarting
+restartBtn.addEventListener('click', commitPendingScore);
 restartBtn.addEventListener('click', init);
 
-init();
+saveNameBtn.addEventListener('click', commitPendingScore);
+nameInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') commitPendingScore();
+});
+
+resetScoresBtns.forEach(btn => btn.addEventListener('click', () => {
+  if (!confirm('¿Borrar todos los records?')) return;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (err) {
+    // storage unavailable: nothing to remove
+  }
+  // a pending score can no longer be saved against the cleared table
+  pendingScore = null;
+  nameForm.classList.add('hidden');
+  refreshRecordViews(-1);
+}));
+
+startBtn.addEventListener('click', () => {
+  started = true;
+  startOverlay.classList.add('hidden');
+  startBtn.blur();
+  init();
+});
+
+// Game starts only when "Jugar" is pressed (no loop, no input before that)
+refreshRecordViews(-1);
