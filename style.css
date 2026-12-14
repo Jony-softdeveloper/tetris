@@ -71,6 +71,33 @@ body {
   border-radius: 4px;
 }
 
+#skin-select {
+  background: #22223a;
+  color: #aaa;
+  border: 1px solid #3a3a5a;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+/* ---- Skins ---- */
+body.skin-neon { background: #000; }
+body.skin-neon #board,
+body.skin-neon #hold-canvas,
+body.skin-neon #next-canvas { background: #000; border-color: #1f3a4a; }
+
+body.skin-pastel { background: #f4eefa; color: #5a5470; }
+body.skin-pastel #board,
+body.skin-pastel #hold-canvas,
+body.skin-pastel #next-canvas { background: #fffafc; border-color: #e3dcec; box-shadow: none; }
+body.skin-pastel .label { color: #9a93b3; }
+
+body.skin-pixel { background: #0b140b; }
+body.skin-pixel #board,
+body.skin-pixel #hold-canvas,
+body.skin-pixel #next-canvas { background: #121c12; border-color: #2c3f2c; border-radius: 0; }
+
 /* ---- Controles ---- */
 .controls ul {
   list-style: none;

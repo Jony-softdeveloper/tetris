@@ -4,17 +4,128 @@ const COLS = 10;
 const ROWS = 20;
 const BLOCK = 30;
 
-const COLORS = [
-  null,
-  '#A18262', // I - brown
-  '#ffd54f', // O - yellow
-  '#ba68c8', // T - purple
-  '#81c784', // S - green
-  '#e57373', // Z - red
-  '#00FFFF', // J - aqua
-  '#ffb74d', // L - orange
-  '#f06292', // Screw - pink
-];
+// Piece color order (index 1-8): I, O, T, S, Z, J, L, Screw
+const SKINS = {
+  retro: {
+    colors: [
+      null,
+      '#A18262', // I - brown
+      '#ffd54f', // O - yellow
+      '#ba68c8', // T - purple
+      '#81c784', // S - green
+      '#e57373', // Z - red
+      '#00FFFF', // J - aqua
+      '#ffb74d', // L - orange
+      '#f06292', // Screw - pink
+    ],
+    grid: '#22222e',
+    drawBlock(context, x, y, color, size) {
+      context.fillStyle = color;
+      context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      // highlight
+      context.fillStyle = 'rgba(255,255,255,0.12)';
+      context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+    },
+  },
+  neon: {
+    colors: [
+      null,
+      '#ff9e3d', // I
+      '#fff23d', // O
+      '#d13dff', // T
+      '#3dff7a', // S
+      '#ff3d5e', // Z
+      '#3df2ff', // J
+      '#ff7a1f', // L
+      '#ff3dc8', // Screw
+    ],
+    grid: '#1a1a24',
+    drawBlock(context, x, y, color, size) {
+      const px = x * size + 3, py = y * size + 3, s = size - 6;
+      context.shadowColor = color;
+      context.shadowBlur = 12;
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      context.strokeRect(px, py, s, s);
+      context.fillStyle = color;
+      context.globalAlpha *= 0.35;
+      context.fillRect(px, py, s, s);
+    },
+  },
+  pastel: {
+    colors: [
+      null,
+      '#d7b89c', // I
+      '#fff1a8', // O
+      '#d9b8f0', // T
+      '#b8e6c1', // S
+      '#f5b8b8', // Z
+      '#b3ecf2', // J
+      '#ffd7a8', // L
+      '#f8bbd0', // Screw
+    ],
+    grid: '#e3dcec',
+    drawBlock(context, x, y, color, size) {
+      const px = x * size + 2, py = y * size + 2, s = size - 4;
+      context.fillStyle = color;
+      roundedRectPath(context, px, py, s, s, 8);
+      context.fill();
+      context.strokeStyle = 'rgba(255,255,255,0.7)';
+      context.lineWidth = 2;
+      roundedRectPath(context, px + 1, py + 1, s - 2, s - 2, 7);
+      context.stroke();
+    },
+  },
+  pixel: {
+    colors: [
+      null,
+      '#8d6e4a', // I
+      '#e6b800', // O
+      '#9c3fb0', // T
+      '#3f9a4a', // S
+      '#c62828', // Z
+      '#1597b5', // J
+      '#e67e22', // L
+      '#d81b60', // Screw
+    ],
+    grid: '#1f2a1f',
+    drawBlock(context, x, y, color, size) {
+      const bx = x * size, by = y * size;
+      context.fillStyle = color;
+      context.fillRect(bx, by, size, size);
+      // texture: checkerboard of 5px "pixels" with light and dark tints
+      const step = 5;
+      for (let py = 0; py < size; py += step) {
+        for (let px = 0; px < size; px += step) {
+          const n = (px / step + py / step) % 2;
+          context.fillStyle = n ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.18)';
+          context.fillRect(bx + px, by + py, Math.min(step, size - px), Math.min(step, size - py));
+        }
+      }
+      context.strokeStyle = 'rgba(0,0,0,0.75)';
+      context.lineWidth = 2;
+      context.strokeRect(bx + 1, by + 1, size - 2, size - 2);
+    },
+  },
+};
+
+const SKIN_STORAGE_KEY = 'tetris.skin';
+const DEFAULT_SKIN = 'retro';
+
+// Active skin drives COLORS, grid color and the block draw function
+let currentSkin = DEFAULT_SKIN;
+let COLORS = SKINS[DEFAULT_SKIN].colors;
+
+// Rounded rect path built with arcs (roundRect is not available everywhere)
+function roundedRectPath(context, x, y, w, h, r) {
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + w, y, x + w, y + h, r);
+  context.arcTo(x + w, y + h, x, y + h, r);
+  context.arcTo(x, y + h, x, y, r);
+  context.arcTo(x, y, x + w, y, r);
+  context.closePath();
+}
 
 const PIECES = [
   null,
@@ -43,6 +154,7 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const skinSelect = document.getElementById('skin-select');
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId, hold, holdUsed;
 
@@ -184,18 +296,15 @@ function updateHUD() {
 
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
+  // save/restore so skin effects (shadowBlur, alpha...) never leak
+  context.save();
   context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
-  context.globalAlpha = 1;
+  SKINS[currentSkin].drawBlock(context, x, y, COLORS[colorIndex], size);
+  context.restore();
 }
 
 function drawGrid() {
-  ctx.strokeStyle = '#22222e';
+  ctx.strokeStyle = SKINS[currentSkin].grid;
   ctx.lineWidth = 0.5;
   for (let c = 1; c < COLS; c++) {
     ctx.beginPath();
@@ -251,6 +360,35 @@ function drawNext() {
 function drawHold() {
   const shape = hold === null ? null : PIECES[hold];
   drawPreview(holdCtx, holdCanvas, shape, holdUsed ? 0.3 : 1);
+}
+
+function redrawAll() {
+  if (!current || !next) return;
+  draw();
+  drawNext();
+  drawHold();
+}
+
+function loadSkin() {
+  try {
+    const saved = localStorage.getItem(SKIN_STORAGE_KEY);
+    if (saved && Object.prototype.hasOwnProperty.call(SKINS, saved)) return saved;
+  } catch (e) { /* storage unavailable */ }
+  return DEFAULT_SKIN;
+}
+
+function applySkin(name, persist) {
+  if (!Object.prototype.hasOwnProperty.call(SKINS, name)) name = DEFAULT_SKIN;
+  currentSkin = name;
+  COLORS = SKINS[name].colors;
+  document.body.className = document.body.className.replace(/\bskin-\S+/g, '').trim();
+  document.body.classList.add('skin-' + name);
+  skinSelect.value = name;
+  if (persist) {
+    try { localStorage.setItem(SKIN_STORAGE_KEY, name); } catch (e) { /* ignore */ }
+  }
+  // rAF loop is cancelled while paused / game over, so redraw explicitly
+  redrawAll();
 }
 
 function endGame() {
@@ -315,6 +453,7 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
+  if (e.target === skinSelect) return; // let the select handle its own keys
   if (e.code === 'KeyP') { togglePause(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
@@ -345,5 +484,12 @@ document.addEventListener('keydown', e => {
 });
 
 restartBtn.addEventListener('click', init);
+
+skinSelect.addEventListener('change', () => {
+  applySkin(skinSelect.value, true);
+  skinSelect.blur(); // give keys back to the game
+});
+
+applySkin(loadSkin(), false);
 
 init();
