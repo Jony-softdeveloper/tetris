@@ -21,7 +21,8 @@ Tres archivos, todo el juego en `game.js` (script clásico, no módulo, `'use st
   - `clearLines` calcula puntaje (`LINE_SCORES * level`), nivel (cada 10 líneas) y `dropInterval` (`max(100, 1000 - (level-1)*90)`).
   - Hold: `hold` (tipo o `null`) + `holdUsed`; `holdPiece` guarda/intercambia la pieza actual (una vez por pieza, `lockPiece` desbloquea). `drawPreview` dibuja next/hold.
   - Rotación: `rotateCW` + wall kicks simples `[0,-1,1,-2,2]` en `tryRotate` (no SRS).
-  - Pausa/game over reutilizan el mismo `#overlay` (título y puntaje cambian por texto); pausar cancela el rAF y reanudar relanza `loop`.
+  - Pausa/game over reutilizan el mismo `#overlay` (título y puntaje cambian por texto); pausar cancela el rAF y reanudar relanza `loop` (y pone `dropAccum = 0`).
+  - Menú de pausa: `P`/`Escape` llaman a `togglePause`, que muestra `#pause-menu` (Reanudar, Ver controles, selector `#start-level`; `#restart-btn` hace de Reiniciar). `endGame`/`init` lo ocultan. Con el menú abierto `keydown` solo atiende P/Esc y registra teclas en `heldDuringPause` para ignorar sus repeticiones al reanudar. `startLevel` (1–15) persiste entre partidas; `init` usa `level = startLevel` y `clearLines` calcula `level = startLevel + floor(lines/10)`; intervalo vía `levelDropInterval`.
 - `style.css`: estilos; el overlay se oculta con la clase `hidden`.
 
 Texto de UI mezcla inglés (etiquetas HUD) y español (overlay, controles).
